@@ -153,8 +153,12 @@ function ext(name){const m=/\.([a-z0-9]+)$/i.exec(name);return m?m[1].toLowerCas
 function ytId(u){u=(u||'').trim();const m=u.match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);return m?m[1]:(/^[A-Za-z0-9_-]{11}$/.test(u)?u:null);}
 function markDirty(){dirty=true;$('pendingNote').textContent=`${pendingFiles.length} file(s) staged`;$('pubStatus').textContent='Unpublished changes.';}
 
+/* API base: same-origin when served by the backend locally; the live EC2 API otherwise.
+   Override by setting window.DSF_API_BASE before this script runs. */
+const API_BASE = (typeof window.DSF_API_BASE==='string') ? window.DSF_API_BASE
+  : (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '' : 'https://api.dionsamuelfitness.com');
 async function api(path,opts={}){
-  const r=await fetch(path,{credentials:'same-origin',...opts});
+  const r=await fetch(API_BASE+path,{credentials:'include',...opts});
   if(r.status===401){showLogin();throw new Error('Session expired — sign in again.');}
   if(!r.ok){let m;try{m=(await r.json()).error;}catch{m=r.statusText;}throw new Error(m||('HTTP '+r.status));}
   return r.status===204?null:r.json();
