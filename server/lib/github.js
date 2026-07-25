@@ -42,7 +42,67 @@ const esc = (s) =>
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+/* ---------- input validation ---------- */
+// Uploads and referenced media must live under images/ or media/ with safe names,
+// and never contain a path-traversal segment.
+const SAFE_IMG = /^images\/[A-Za-z0-9][A-Za-z0-9._/-]*$/;
+const SAFE_MEDIA = /^(images|media)\/[A-Za-z0-9][A-Za-z0-9._/-]*$/;
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+const MAX_ITEMS = 200;
+
+const okPath = (v, re) => typeof v === 'string' && re.test(v) && !v.includes('..');
+const str = (x, max = 300) => (typeof x === 'string' ? x.slice(0, max) : '');
+
+function assertSafeUploadPath(p) {
+  if (!okPath(p, SAFE_MEDIA)) throw new Error('Rejected unsafe upload path: ' + p);
+}
+
+/** Coerce/validate the client state into a known-good shape. Throws on bad paths/IDs. */
+function sanitize(state) {
+  state = state || {};
+  const b = state.banners || {};
+  const banners = {};
+  for (const k of ['hero', 'story', 'teamBanner']) {
+    const v = str(b[k]);
+    if (v && !okPath(v, SAFE_IMG)) throw new Error(`Invalid ${k} banner path: ${v}`);
+    banners[k] = v;
+  }
+  const inTf = Array.isArray(state.transformations) ? state.transformations : [];
+  const inVid = Array.isArray(state.videos) ? state.videos : [];
+  if (inTf.length > MAX_ITEMS || inVid.length > MAX_ITEMS) throw new Error('Too many items.');
+
+  const transformations = inTf.map((t) => {
+    t = t || {};
+    const img = str(t.img);
+    if (!okPath(img, SAFE_IMG)) throw new Error('Invalid transformation image path: ' + img);
+    return { img, name: str(t.name, 140), tag: str(t.tag, 80), alt: str(t.alt, 200), shape: t.shape === 'square' ? 'square' : 'tall' };
+  });
+
+  const videos = inVid.map((v) => {
+    v = v || {};
+    const type = v.type === 'file' ? 'file' : 'youtube';
+    const out = { type, title: str(v.title, 140), tag: str(v.tag, 80), orientation: v.orientation === 'landscape' ? 'landscape' : 'portrait' };
+    if (type === 'youtube') {
+      const id = str(v.videoId);
+      if (!YT_ID.test(id)) throw new Error('Invalid YouTube video ID: ' + id);
+      out.videoId = id;
+    } else {
+      const src = str(v.src);
+      if (!okPath(src, SAFE_MEDIA)) throw new Error('Invalid video src path: ' + src);
+      out.src = src;
+      const poster = str(v.poster);
+      if (poster) {
+        if (!okPath(poster, SAFE_IMG)) throw new Error('Invalid poster path: ' + poster);
+        out.poster = poster;
+      }
+    }
+    return out;
+  });
+  return { banners, transformations, videos };
+}
 
 function tfHTML(list) {
   return list
@@ -95,7 +155,7 @@ function setImg(html, id, src) {
   if (!src) return html;
   const re = new RegExp('(<img id="' + id + '"[^>]*\\ssrc=")[^"]*(")');
   if (!re.test(html)) throw new Error('Image slot ' + id + ' not found in index.html');
-  return html.replace(re, '$1' + src + '$2');
+  return html.replace(re, (m, a, b) => a + src + b);
 }
 
 function buildIndex(html, state) {
@@ -124,7 +184,11 @@ async function getData() {
  * @param {Array}  files  multer files: [{ fieldname: 'images/foo.jpg', buffer }]
  * @returns {string} new commit sha
  */
-async function publish(state, files) {
+async function publish(rawState, files) {
+  // 0. validate everything before touching the repo
+  const state = sanitize(rawState);
+  for (const f of files || []) assertSafeUploadPath(f.fieldname);
+
   // 1. current tip
   const ref = await gh(`/git/ref/heads/${BRANCH}`);
   const parentSha = ref.object.sha;
@@ -174,4 +238,4 @@ async function publish(state, files) {
   return commit.sha;
 }
 
-module.exports = { getData, publish, buildIndex, OWNER, REPO, BRANCH };
+module.exports = { getData, publish, buildIndex, sanitize, OWNER, REPO, BRANCH };

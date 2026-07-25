@@ -2,6 +2,7 @@
 require('dotenv').config();
 
 const path = require('path');
+const fs = require('fs');
 const express = require('express');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
@@ -21,10 +22,18 @@ const SECRET = process.env.SESSION_SECRET;
 const ADMIN_USER = process.env.ADMIN_USERNAME;
 const PASS_HASH = process.env.ADMIN_PASSWORD_HASH;
 const PASS_PLAIN = process.env.ADMIN_PASSWORD;
-for (const [k, v] of Object.entries({ SESSION_SECRET: SECRET, ADMIN_USERNAME: ADMIN_USER, GITHUB_TOKEN: process.env.GITHUB_TOKEN })) {
-  if (!v) console.warn(`[warn] ${k} is not set — the server will not work correctly until it is.`);
+const missing = Object.entries({ SESSION_SECRET: SECRET, ADMIN_USERNAME: ADMIN_USER, GITHUB_TOKEN: process.env.GITHUB_TOKEN })
+  .filter(([, v]) => !v)
+  .map(([k]) => k);
+if (!PASS_HASH && !PASS_PLAIN) missing.push('ADMIN_PASSWORD_HASH (or ADMIN_PASSWORD)');
+if (missing.length) {
+  const msg = 'Missing required config: ' + missing.join(', ');
+  if (PROD) {
+    console.error('[fatal] ' + msg + ' — refusing to start.');
+    process.exit(1);
+  }
+  console.warn('[warn] ' + msg + ' — the server will not work correctly until it is set.');
 }
-if (!PASS_HASH && !PASS_PLAIN) console.warn('[warn] Set ADMIN_PASSWORD_HASH (preferred) or ADMIN_PASSWORD.');
 
 /* ---- behind nginx/ELB: trust the proxy so Secure cookies work ---- */
 if (process.env.TRUST_PROXY) app.set('trust proxy', 1);
@@ -104,15 +113,16 @@ function requireAuth(req, res, next) {
 }
 
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
+const publishLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 40, standardHeaders: true, legacyHeaders: false });
 
 /* ---- routes ---- */
 app.post('/api/login', loginLimiter, async (req, res) => {
   const { username, password } = req.body || {};
   if (!username || !password) return res.status(400).json({ error: 'Missing credentials' });
-  let ok = username === ADMIN_USER;
-  if (ok) {
-    ok = PASS_HASH ? await bcrypt.compare(password, PASS_HASH) : password === PASS_PLAIN;
-  }
+  // Always run the password check (even on unknown user) so response time doesn't
+  // reveal whether the username exists.
+  const passOk = PASS_HASH ? await bcrypt.compare(String(password), PASS_HASH) : password === PASS_PLAIN;
+  const ok = username === ADMIN_USER && passOk;
   if (!ok) return res.status(401).json({ error: 'Invalid username or password' });
   issueToken(res);
   res.json({ ok: true });
@@ -135,7 +145,7 @@ app.get('/api/data', requireAuth, async (req, res) => {
   }
 });
 
-app.post('/api/publish', requireAuth, upload.any(), async (req, res) => {
+app.post('/api/publish', requireAuth, publishLimiter, upload.any(), async (req, res) => {
   try {
     if (!req.body.payload) return res.status(400).json({ error: 'Missing payload' });
     const state = JSON.parse(req.body.payload);
@@ -147,9 +157,14 @@ app.post('/api/publish', requireAuth, upload.any(), async (req, res) => {
   }
 });
 
-/* ---- admin UI for local dev only (production UI is served by GitHub Pages).
-   Serve just index.html — NOT the whole dir, so .env and source are never exposed. ---- */
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+/* ---- admin UI for local dev only (production UI is served by GitHub Pages from
+   the ../admin folder). Serve just that one file — NOT any directory — so .env
+   and source are never exposed. ---- */
+const ADMIN_INDEX = path.join(__dirname, '..', 'admin', 'index.html');
+app.get('/', (req, res) => {
+  if (fs.existsSync(ADMIN_INDEX)) return res.sendFile(ADMIN_INDEX);
+  res.status(404).send('Admin UI is served by GitHub Pages at admin.dionsamuelfitness.com');
+});
 
 app.use((err, req, res, next) => {
   if (err && err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'File too large (max 60 MB).' });
