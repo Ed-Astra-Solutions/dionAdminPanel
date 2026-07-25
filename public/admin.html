@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>DSF Admin · Content Manager</title>
+<style>
+:root{--ink:#0B0B0D;--panel:#131316;--panel2:#17171B;--line:#232329;--red:#D8232F;--bone:#EFEBE4;--ash:#93939B;--green:#2ea043;--body:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--ink);color:var(--bone);font-family:var(--body);font-size:15px;line-height:1.5;padding:0 0 120px}
+a{color:var(--red)}
+.top{position:sticky;top:0;z-index:20;background:rgba(11,11,13,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:16px 24px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.top h1{font-size:16px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;margin-right:auto}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 24px}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:26px;margin-bottom:26px}
+h2{font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--ash);margin-bottom:18px;font-weight:700}
+label{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ash);margin:0 0 6px;font-weight:600}
+input,select,textarea{width:100%;background:var(--ink);border:1px solid var(--line);color:var(--bone);padding:11px 13px;border-radius:7px;font-family:var(--body);font-size:14px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--red)}
+input[type=file]{padding:9px}
+button{cursor:pointer;font-family:var(--body);font-size:13px;font-weight:600;letter-spacing:.04em;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--bone);padding:11px 18px;transition:.2s}
+button:hover{border-color:var(--red)}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+button.primary:hover{background:#b71c27}
+button.primary:disabled{opacity:.5;cursor:not-allowed}
+button.ghost{background:transparent}
+button.danger{color:#ff6b6b;border-color:transparent;background:transparent;padding:6px 10px}
+button.danger:hover{border-color:#ff6b6b}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.field{margin-bottom:16px}
+.hint{font-size:12px;color:var(--ash);margin-top:6px}
+.pill{font-size:11px;padding:3px 9px;border-radius:20px;border:1px solid var(--line);color:var(--ash)}
+.pill.ok{color:var(--green);border-color:var(--green)}
+.pill.err{color:#ff6b6b;border-color:#ff6b6b}
+.banners{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px}
+.banner{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--ink)}
+.banner .thumb{aspect-ratio:4/3;background:#000 center/cover no-repeat}
+.banner .body{padding:12px}
+.banner .body b{font-size:12px;letter-spacing:.08em;text-transform:uppercase;display:block;margin-bottom:8px}
+.list{display:flex;flex-direction:column;gap:12px;margin-bottom:22px}
+.item{display:grid;grid-template-columns:76px 1fr auto;gap:14px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--ink)}
+.item .th{width:76px;height:76px;border-radius:6px;background:#000 center/cover no-repeat;flex-shrink:0}
+.item .meta b{display:block;font-size:14px;margin-bottom:3px}
+.item .meta span{font-size:12px;color:var(--ash)}
+.item .meta .tags{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+.item .ctrls{display:flex;gap:4px;align-items:center}
+.iconbtn{padding:6px 9px;background:transparent;border:1px solid var(--line)}
+.addform{border:1px dashed var(--line);border-radius:8px;padding:18px;background:var(--ink)}
+.log{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#000;border:1px solid var(--line);border-radius:8px;padding:14px;max-height:220px;overflow:auto;white-space:pre-wrap;color:#9fe6a0}
+.log .e{color:#ff8080}.log .w{color:#e6d29f}
+.pending{color:var(--red);font-size:11px;font-weight:600}
+.publishbar{position:fixed;bottom:0;left:0;right:0;background:rgba(11,11,13,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:14px 24px;display:flex;gap:16px;align-items:center;z-index:20}
+.publishbar .status{margin-right:auto;font-size:13px;color:var(--ash)}
+/* login overlay */
+.overlay{position:fixed;inset:0;background:var(--ink);z-index:50;display:flex;align-items:center;justify-content:center;padding:24px}
+.login{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:34px}
+.login h1{font-size:18px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+.login p{color:var(--ash);font-size:13px;margin-bottom:22px}
+.login .err{color:#ff6b6b;font-size:13px;margin-top:12px;min-height:18px}
+.hidden{display:none!important}
+@media(max-width:760px){.banners{grid-template-columns:1fr}.row,.row3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="overlay" id="overlay">
+  <form class="login" id="loginForm">
+    <h1>DSF Admin</h1>
+    <p>Sign in to manage site content.</p>
+    <div class="field"><label>Username</label><input id="lu" autocomplete="username" autofocus></div>
+    <div class="field"><label>Password</label><input id="lp" type="password" autocomplete="current-password"></div>
+    <button class="primary" type="submit" style="width:100%">Sign in</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</div>
+
+<!-- APP -->
+<div id="shell" class="hidden">
+<div class="top">
+  <h1>DSF · Content Manager</h1>
+  <span class="pill ok" id="who"></span>
+  <button id="logout" class="ghost">Log out</button>
+</div>
+
+<div class="wrap">
+  <section class="card">
+    <h2>Banners</h2>
+    <div class="banners" id="banners"></div>
+    <p class="hint" style="margin-top:14px">Hero = the big homepage image. Story = the founder poster. Team banner = the wide strip lower down. JPG under ~500&nbsp;KB works best.</p>
+  </section>
+
+  <section class="card">
+    <h2>Client Transformations</h2>
+    <div class="list" id="tfList"></div>
+    <div class="addform">
+      <div class="row">
+        <div class="field"><label>Photo (before/after)</label><input type="file" id="tfFile" accept="image/*"></div>
+        <div class="field"><label>Shape</label><select id="tfShape"><option value="tall">Tall (4:5)</option><option value="square">Square (1:1)</option></select></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Title</label><input id="tfName" placeholder="e.g. 65 kg → 57 kg"></div>
+        <div class="field"><label>Tag (small red caption)</label><input id="tfTag" placeholder="e.g. 12 weeks · online client"></div>
+      </div>
+      <div class="field"><label>Alt text (for Google / accessibility)</label><input id="tfAlt" placeholder="Describe the photo for search engines"></div>
+      <button class="primary" id="tfAdd">+ Add transformation</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Client Videos</h2>
+    <div class="list" id="vidList"></div>
+    <div class="addform">
+      <div class="field"><label>Source</label>
+        <select id="vidType"><option value="youtube">YouTube / Shorts link</option><option value="file">Upload a video file (short clips only)</option></select></div>
+      <div class="field" id="vidUrlField"><label>YouTube URL or ID</label><input id="vidUrl" placeholder="https://youtube.com/shorts/… or https://youtu.be/…"></div>
+      <div class="field" id="vidFileField" style="display:none">
+        <label>Video file (mp4, keep under ~50 MB)</label><input type="file" id="vidFile" accept="video/*">
+        <label style="margin-top:12px">Poster image (optional)</label><input type="file" id="vidPoster" accept="image/*"></div>
+      <div class="row3">
+        <div class="field"><label>Title</label><input id="vidName" placeholder="e.g. Priya · 8-week check-in"></div>
+        <div class="field"><label>Tag</label><input id="vidTag" placeholder="e.g. fat loss"></div>
+        <div class="field"><label>Orientation</label><select id="vidOrient"><option value="portrait">Portrait (reel)</option><option value="landscape">Landscape (16:9)</option></select></div>
+      </div>
+      <button class="primary" id="vidAdd">+ Add video</button>
+      <p class="hint" style="margin-top:10px">YouTube links are recommended — fast and they don’t bloat the repo.</p>
+    </div>
+  </section>
+
+  <section class="card"><h2>Activity log</h2><div class="log" id="log">Ready.</div></section>
+</div>
+
+<div class="publishbar">
+  <span class="status" id="pubStatus">Loaded.</span>
+  <span class="pending" id="pendingNote"></span>
+  <button class="primary" id="publish">Publish to site</button>
+</div>
+</div>
+
+<script>
+/* ───────── state ───────── */
+let state=null, dirty=false;
+const pendingFiles=[]; // {path, file}
+
+/* ───────── helpers ───────── */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function log(msg,cls){const l=$('log');const t=new Date().toLocaleTimeString();l.innerHTML+=`\n<span class="${cls||''}">[${t}] ${esc(msg)}</span>`;l.scrollTop=l.scrollHeight;}
+function slug(s){return (String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,42))||'item';}
+function ext(name){const m=/\.([a-z0-9]+)$/i.exec(name);return m?m[1].toLowerCase():'jpg';}
+function ytId(u){u=(u||'').trim();const m=u.match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);return m?m[1]:(/^[A-Za-z0-9_-]{11}$/.test(u)?u:null);}
+function markDirty(){dirty=true;$('pendingNote').textContent=`${pendingFiles.length} file(s) staged`;$('pubStatus').textContent='Unpublished changes.';}
+
+async function api(path,opts={}){
+  const r=await fetch(path,{credentials:'same-origin',...opts});
+  if(r.status===401){showLogin();throw new Error('Session expired — sign in again.');}
+  if(!r.ok){let m;try{m=(await r.json()).error;}catch{m=r.statusText;}throw new Error(m||('HTTP '+r.status));}
+  return r.status===204?null:r.json();
+}
+let REPO='';
+function resolve(p){return p?(p.startsWith('http')||p.startsWith('blob:')?p:`https://raw.githubusercontent.com/${REPO}/HEAD/${p}`):'';}
+
+/* ───────── auth ───────── */
+function showLogin(){$('overlay').classList.remove('hidden');$('shell').classList.add('hidden');}
+function showApp(){$('overlay').classList.add('hidden');$('shell').classList.remove('hidden');}
+$('loginForm').addEventListener('submit',async e=>{
+  e.preventDefault();$('loginErr').textContent='';
+  try{
+    await api('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('lu').value,password:$('lp').value})});
+    await boot();
+  }catch(err){$('loginErr').textContent=err.message;}
+});
+$('logout').onclick=async()=>{try{await api('/api/logout',{method:'POST'});}catch{}showLogin();};
+
+async function boot(){
+  const me=await api('/api/me');
+  REPO=me.repo;$('who').textContent=me.user+' · '+me.repo;
+  showApp();
+  await loadData();
+}
+
+/* ───────── data ───────── */
+async function loadData(){
+  state=await api('/api/data');
+  state.transformations=state.transformations||[];
+  state.videos=state.videos||[];
+  state.banners=state.banners||{hero:'',story:'',teamBanner:''};
+  dirty=false;pendingFiles.length=0;$('pendingNote').textContent='';
+  render();
+  $('pubStatus').textContent='Loaded. No changes yet.';
+  log('Loaded '+state.transformations.length+' transformations, '+state.videos.length+' videos.');
+}
+
+/* ───────── render ───────── */
+function render(){renderBanners();renderTf();renderVid();}
+const BANNER_DEFS=[['hero','Hero image'],['story','Story / founder poster'],['teamBanner','Team banner (wide)']];
+function renderBanners(){
+  $('banners').innerHTML=BANNER_DEFS.map(([k,label])=>`
+    <div class="banner"><div class="thumb" style="background-image:url('${esc(bannerPreview(k))}')"></div>
+      <div class="body"><b>${label}</b><label>Replace</label><input type="file" accept="image/*" data-banner="${k}"></div></div>`).join('');
+  document.querySelectorAll('[data-banner]').forEach(inp=>inp.onchange=e=>{
+    const f=e.target.files[0];if(!f)return;const k=e.target.dataset.banner;
+    const path=`images/dsf-banner-${k}-${Date.now()}.${ext(f.name)}`;
+    pendingFiles.push({path,file:f});state.banners[k]=path;state.banners['_preview_'+k]=URL.createObjectURL(f);
+    markDirty();renderBanners();log('Staged new '+k+' banner.');});
+}
+function bannerPreview(k){return state.banners['_preview_'+k]||resolve(state.banners[k]);}
+function renderTf(){
+  $('tfList').innerHTML=state.transformations.map((t,i)=>`
+    <div class="item"><div class="th" style="background-image:url('${esc(t._preview||resolve(t.img))}')"></div>
+      <div class="meta"><b>${esc(t.name)}</b><span>${esc(t.tag||'')}</span><div class="tags"><span class="pill">${esc(t.shape||'square')}</span></div></div>
+      <div class="ctrls">
+        <button class="iconbtn" data-mv="tf" data-i="${i}" data-d="-1" ${i===0?'disabled':''}>↑</button>
+        <button class="iconbtn" data-mv="tf" data-i="${i}" data-d="1" ${i===state.transformations.length-1?'disabled':''}>↓</button>
+        <button class="danger" data-del="tf" data-i="${i}">Remove</button></div></div>`).join('')||'<p class="hint">No transformations yet.</p>';
+  wire();
+}
+function renderVid(){
+  $('vidList').innerHTML=state.videos.map((v,i)=>`
+    <div class="item"><div class="th" style="background-image:url('${esc(v._preview||resolve(v.poster)||('https://i.ytimg.com/vi/'+(v.videoId||'')+'/hqdefault.jpg'))}')"></div>
+      <div class="meta"><b>${esc(v.title)}</b><span>${esc(v.tag||'')}</span><div class="tags"><span class="pill">${v.type==='youtube'?'YouTube':'file'}</span><span class="pill">${esc(v.orientation||'portrait')}</span></div></div>
+      <div class="ctrls">
+        <button class="iconbtn" data-mv="vid" data-i="${i}" data-d="-1" ${i===0?'disabled':''}>↑</button>
+        <button class="iconbtn" data-mv="vid" data-i="${i}" data-d="1" ${i===state.videos.length-1?'disabled':''}>↓</button>
+        <button class="danger" data-del="vid" data-i="${i}">Remove</button></div></div>`).join('')||'<p class="hint">No videos yet.</p>';
+  wire();
+}
+function listFor(k){return k==='tf'?state.transformations:state.videos;}
+function wire(){
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{listFor(b.dataset.del).splice(+b.dataset.i,1);markDirty();render();});
+  document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const a=listFor(b.dataset.mv),i=+b.dataset.i,j=i+(+b.dataset.d);if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];markDirty();render();});
+}
+
+/* ───────── add ───────── */
+$('tfAdd').onclick=()=>{
+  const f=$('tfFile').files[0],name=$('tfName').value.trim();
+  if(!f)return alert('Choose a photo.');if(!name)return alert('Add a title.');
+  const path=`images/dsf-transformation-${slug(name)}-${Date.now()}.${ext(f.name)}`;
+  pendingFiles.push({path,file:f});
+  state.transformations.push({img:path,name,tag:$('tfTag').value.trim(),shape:$('tfShape').value,alt:$('tfAlt').value.trim()||name,_preview:URL.createObjectURL(f)});
+  $('tfFile').value='';$('tfName').value='';$('tfTag').value='';$('tfAlt').value='';markDirty();renderTf();log('Staged transformation: '+name);
+};
+$('vidType').onchange=e=>{const yt=e.target.value==='youtube';$('vidUrlField').style.display=yt?'':'none';$('vidFileField').style.display=yt?'none':'';};
+$('vidAdd').onclick=()=>{
+  const type=$('vidType').value,name=$('vidName').value.trim();
+  if(!name)return alert('Add a title.');
+  const v={type,title:name,tag:$('vidTag').value.trim(),orientation:$('vidOrient').value};
+  if(type==='youtube'){const id=ytId($('vidUrl').value);if(!id)return alert('Could not read a YouTube ID from that link.');v.videoId=id;}
+  else{
+    const f=$('vidFile').files[0];if(!f)return alert('Choose a video file.');
+    const vp=`media/${slug(name)}-${Date.now()}.${ext(f.name)}`;pendingFiles.push({path:vp,file:f});v.src=vp;
+    const pf=$('vidPoster').files[0];
+    if(pf){const pp=`images/vid-poster-${slug(name)}-${Date.now()}.${ext(pf.name)}`;pendingFiles.push({path:pp,file:pf});v.poster=pp;v._preview=URL.createObjectURL(pf);}
+  }
+  state.videos.push(v);
+  $('vidName').value='';$('vidTag').value='';$('vidUrl').value='';if($('vidFile'))$('vidFile').value='';markDirty();renderVid();log('Staged video: '+name);
+};
+
+/* ───────── publish ───────── */
+function cleanState(){
+  const c=JSON.parse(JSON.stringify(state));
+  const strip=o=>Object.keys(o).forEach(k=>{if(k.startsWith('_'))delete o[k];});
+  strip(c.banners);c.transformations.forEach(strip);c.videos.forEach(strip);return c;
+}
+$('publish').onclick=async()=>{
+  if(!dirty)return alert('No changes to publish.');
+  const btn=$('publish'),old=btn.textContent;btn.disabled=true;btn.textContent='Publishing…';
+  try{
+    log('── Publishing via backend ──');
+    const fd=new FormData();
+    fd.append('payload',JSON.stringify(cleanState()));
+    for(const pf of pendingFiles){fd.append(pf.path,pf.file,pf.path.split('/').pop());log('Attaching '+pf.path+' ('+Math.round(pf.file.size/1024)+' KB)');}
+    const r=await api('/api/publish',{method:'POST',body:fd});
+    log('✔ Published: commit '+r.short+'. GitHub Pages rebuilds in ~30–60s.');
+    $('pubStatus').textContent='Published ✓ — live shortly at dionsamuelfitness.com';
+    await loadData();
+  }catch(e){log('✖ Publish failed: '+e.message,'e');alert('Publish failed:\n'+e.message);}
+  finally{btn.disabled=false;btn.textContent=old;}
+};
+
+/* ───────── start: are we already signed in? ───────── */
+(async()=>{try{await boot();}catch{showLogin();}})();
+</script>
+</body>
+</html>
