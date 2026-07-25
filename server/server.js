@@ -158,9 +158,9 @@ app.post('/api/publish', requireAuth, publishLimiter, upload.any(), async (req, 
 });
 
 /* ---- admin UI for local dev only (production UI is served by GitHub Pages from
-   the ../admin folder). Serve just that one file — NOT any directory — so .env
+   the ../docs folder). Serve just that one file — NOT any directory — so .env
    and source are never exposed. ---- */
-const ADMIN_INDEX = path.join(__dirname, '..', 'admin', 'index.html');
+const ADMIN_INDEX = path.join(__dirname, '..', 'docs', 'index.html');
 app.get('/', (req, res) => {
   if (fs.existsSync(ADMIN_INDEX)) return res.sendFile(ADMIN_INDEX);
   res.status(404).send('Admin UI is served by GitHub Pages at admin.dionsamuelfitness.com');

@@ -7,31 +7,34 @@ and publish updates to it — without ever putting the GitHub token in the brows
 
 ```
 dionAdminPanel/
-├── admin/     → static admin UI, served free by GitHub Pages
+├── docs/      → static admin UI, served free by GitHub Pages (branch deploy)
 │   ├── index.html         the panel (login + editor)
 │   └── CNAME              admin.dionsamuelfitness.com
-├── server/    → the API backend, runs on AWS EC2 (holds the GitHub token)
-│   ├── server.js
-│   ├── lib/github.js      GitHub commit logic + input validation
-│   ├── scripts/hash-password.js
-│   ├── package.json
-│   ├── .env.example
-│   └── .gitignore
-└── .github/workflows/deploy-pages.yml   deploys admin/ to Pages on push
+└── server/    → the API backend, runs on AWS EC2 (holds the GitHub token)
+    ├── server.js
+    ├── lib/github.js      GitHub commit logic + input validation
+    ├── scripts/hash-password.js
+    ├── package.json
+    ├── .env.example
+    └── .gitignore
 ```
+
+> The admin UI folder is named `docs/` because GitHub Pages "deploy from a branch"
+> can only serve the repo root or a `/docs` folder. (It's still the "admin" panel —
+> just the Pages-required folder name.)
 
 The three concerns of the product live in three places:
 
 | Piece         | What it is                        | Where it lives                                   |
 |---------------|-----------------------------------|--------------------------------------------------|
 | **Front-end** | the public marketing website      | separate repo `dsfLandingPage` → dionsamuelfitness.com |
-| **admin**     | the admin panel UI (this `admin/`)| GitHub Pages → admin.dionsamuelfitness.com        |
+| **admin**     | the admin panel UI (this `docs/`) | GitHub Pages → admin.dionsamuelfitness.com        |
 | **server**    | the API (this `server/`)          | AWS EC2 → api.dionsamuelfitness.com               |
 
 ```
  admin.dionsamuelfitness.com          api.dionsamuelfitness.com
  ┌──────────────────────────┐  CORS   ┌──────────────────────────┐
- │  admin/  (GitHub Pages)   │  +cookie│  server/  (EC2, GH token) │
+ │  docs/  (GitHub Pages)    │  +cookie│  server/  (EC2, GH token) │
  └──────────────────────────┘ ───────▶└────────────┬─────────────┘
    static; only calls the API                       │ Git Data API (1 commit)
      when you actually edit                          ▼
@@ -40,20 +43,24 @@ The three concerns of the product live in three places:
 
 ---
 
-## admin/ — GitHub Pages (`admin.dionsamuelfitness.com`)
+## docs/ — GitHub Pages (`admin.dionsamuelfitness.com`)
 
-Static; deployed automatically by `.github/workflows/deploy-pages.yml` on every
-push that touches `admin/`. The UI targets `https://api.dionsamuelfitness.com` in
-production and same-origin on localhost.
+Static; served by GitHub Pages straight from the `docs/` folder on `main`. Any push
+that changes `docs/` redeploys automatically. The UI targets
+`https://api.dionsamuelfitness.com` in production and same-origin on localhost.
 
-- **Pages source:** GitHub Actions (the workflow uploads the `admin/` folder).
-- **Custom domain:** `admin/CNAME` keeps `admin.dionsamuelfitness.com`; keep
+- **Pages source:** *Deploy from a branch* → `main` / `/docs`.
+- **Custom domain:** `docs/CNAME` keeps `admin.dionsamuelfitness.com`; keep
   "Enforce HTTPS" on.
 - **DNS:** `CNAME` record `admin` → `ed-astra-solutions.github.io`.
 
 > To point the UI at a different API without editing code, set
 > `window.DSF_API_BASE = 'https://your-api'` before the script, or edit the
-> one-line default near the top of the script in `admin/index.html`.
+> one-line default near the top of the script in `docs/index.html`.
+
+> Prefer an `admin/` folder name? That requires the GitHub Actions Pages deploy,
+> which needs the org's Actions billing to be active. This branch-deploy setup
+> avoids Actions entirely.
 
 ---
 
@@ -74,7 +81,7 @@ npm install
 cp .env.example .env
 # edit .env: SESSION_SECRET, ADMIN_USERNAME, GITHUB_TOKEN, ADMIN_ORIGIN, password
 npm run hash -- 'your-password'      # paste output into ADMIN_PASSWORD_HASH
-npm start                            # http://localhost:3000 (serves ../admin/index.html)
+npm start                            # http://localhost:3000 (serves ../docs/index.html)
 ```
 Strong session secret: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
 
